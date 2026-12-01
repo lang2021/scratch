@@ -8,6 +8,7 @@ import {
 } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getSettings, updateSettings } from "../services/notes";
+import { CHINESE_FONT_ALIAS, loadChineseFont } from "../lib/editorFonts";
 import { SIDEBAR_MIN_PX, SIDEBAR_MAX_PX } from "../lib/sidebar";
 import type {
   ThemeSettings,
@@ -44,6 +45,7 @@ const DEFAULT_CUSTOM_WIDTH_PX = 768;
 // Default editor font settings (simplified)
 const defaultEditorFontSettings: Required<EditorFontSettings> = {
   baseFontFamily: "system-sans",
+  chineseFontFamily: null,
   baseFontSize: 15,
   boldWeight: 600,
   lineHeight: 1.6,
@@ -98,6 +100,7 @@ interface ThemeContextType {
   setTheme: (theme: ThemeMode) => void;
   cycleTheme: () => void;
   editorFontSettings: Required<EditorFontSettings>;
+  localFontFamilies: string[] | null;
   setEditorFontSetting: <K extends keyof EditorFontSettings>(
     key: K,
     value: EditorFontSettings[K]
@@ -138,9 +141,16 @@ interface ThemeProviderProps {
 }
 
 // Apply editor font CSS variables (with computed values)
-function applyFontCSSVariables(fonts: Required<EditorFontSettings>) {
+function applyFontCSSVariables(
+  fonts: Required<EditorFontSettings>,
+  localFontFamilies: string[] | null,
+) {
   const root = document.documentElement;
-  const fontFamily = fontFamilyMap[fonts.baseFontFamily];
+  const preset = fontFamilyMap[fonts.baseFontFamily];
+  const family = fonts.chineseFontFamily;
+  const fontFamily = family && localFontFamilies?.includes(family)
+    ? `"${CHINESE_FONT_ALIAS}", ${preset}`
+    : preset;
   const baseSize = fonts.baseFontSize;
   const boldWeight = fonts.boldWeight;
   const lineHeight = fonts.lineHeight;
@@ -185,6 +195,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   const [editorFontSettings, setEditorFontSettings] = useState<
     Required<EditorFontSettings>
   >(defaultEditorFontSettings);
+  const [localFontFamilies, setLocalFontFamilies] = useState<string[] | null>(null);
   const [textDirection, setTextDirectionState] = useState<TextDirection>("auto");
   const [editorWidth, setEditorWidthState] = useState<EditorWidth>("normal");
   const [interfaceZoom, setInterfaceZoomState] = useState(1.0);
@@ -221,6 +232,8 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
           ...defaultEditorFontSettings,
           ...fontSettings,
         });
+      } else {
+        setEditorFontSettings(defaultEditorFontSettings);
       }
       if (isTextDirection(settings.textDirection)) {
         setTextDirectionState(settings.textDirection);
@@ -276,6 +289,40 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       setIsInitialized(true);
     });
   }, [loadSettingsFromBackend]);
+
+  useEffect(() => {
+    let active = true;
+    invoke<string[] | null>("list_local_font_families")
+      .then((families) => {
+        if (active && families) {
+          setLocalFontFamilies([...new Set(families)].sort((a, b) => a.localeCompare(b)));
+        }
+      })
+      .catch((error) => console.error("Failed to list local font families:", error));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const chineseFontFamily = editorFontSettings.chineseFontFamily;
+  useEffect(() => {
+    if (!chineseFontFamily || !localFontFamilies?.includes(chineseFontFamily)) return;
+
+    let active = true;
+    let installedFaces: FontFace[] = [];
+    loadChineseFont(chineseFontFamily)
+      .then((faces) => {
+        if (!active) return;
+        installedFaces = faces;
+        for (const face of faces) document.fonts.add(face);
+      })
+      .catch((error) => console.error("Failed to load Chinese font:", error));
+
+    return () => {
+      active = false;
+      for (const face of installedFaces) document.fonts.delete(face);
+    };
+  }, [chineseFontFamily, localFontFamilies]);
 
   // Listen for system theme changes
   useEffect(() => {
@@ -333,8 +380,8 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
 
   // Apply font CSS variables whenever font settings change
   useEffect(() => {
-    applyFontCSSVariables(editorFontSettings);
-  }, [editorFontSettings]);
+    applyFontCSSVariables(editorFontSettings, localFontFamilies);
+  }, [editorFontSettings, localFontFamilies]);
 
   // Apply layout CSS variables whenever width changes
   useEffect(() => {
@@ -615,6 +662,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
         setTheme,
         cycleTheme,
         editorFontSettings,
+        localFontFamilies,
         setEditorFontSetting,
         resetEditorFontSettings,
         reloadSettings,

@@ -62,6 +62,7 @@ export function AppearanceSettingsSection() {
     resolvedTheme,
     setTheme,
     editorFontSettings,
+    localFontFamilies,
     setEditorFontSetting,
     resetEditorFontSettings,
     textDirection,
@@ -95,6 +96,7 @@ export function AppearanceSettingsSection() {
   // Check if settings differ from defaults
   const hasCustomFonts =
     editorFontSettings.baseFontFamily !== "system-sans" ||
+    editorFontSettings.chineseFontFamily !== null ||
     editorFontSettings.baseFontSize !== 15 ||
     editorFontSettings.boldWeight !== 600 ||
     editorFontSettings.lineHeight !== 1.6 ||
@@ -208,6 +210,32 @@ export function AppearanceSettingsSection() {
               ))}
             </Select>
           </div>
+
+          {localFontFamilies && (
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor="chinese-font-family" className="text-sm text-text font-medium">
+                Chinese font
+              </label>
+              <Select
+                id="chinese-font-family"
+                title="Use a font installed on this Mac for Han characters and Chinese punctuation"
+                value={editorFontSettings.chineseFontFamily ?? ""}
+                onChange={(e) => setEditorFontSetting("chineseFontFamily", e.target.value || null)}
+                className="w-40"
+              >
+                <option value="">System default</option>
+                {editorFontSettings.chineseFontFamily &&
+                  !localFontFamilies.includes(editorFontSettings.chineseFontFamily) && (
+                    <option value={editorFontSettings.chineseFontFamily} disabled>
+                      {editorFontSettings.chineseFontFamily} (Unavailable)
+                    </option>
+                  )}
+                {localFontFamilies.map((family) => (
+                  <option key={family} value={family}>{family}</option>
+                ))}
+              </Select>
+            </div>
+          )}
 
           {/* Base Font Size */}
           <div className="flex items-center justify-between">
