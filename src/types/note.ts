@@ -23,6 +23,7 @@ export type EditorWidth = "narrow" | "normal" | "wide" | "full" | "custom";
 
 export interface EditorFontSettings {
   baseFontFamily?: FontFamily;
+  chineseFontFamily?: string | null;
   baseFontSize?: number; // in px, default 16
   boldWeight?: number; // 600, 700, 800 for headings and bold text
   lineHeight?: number; // default 1.6

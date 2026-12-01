@@ -17,6 +17,7 @@ use tokio::fs;
 use tokio::io::AsyncWriteExt;
 
 mod git;
+mod mac_fonts;
 
 // Note metadata for list display
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -83,6 +84,7 @@ impl Default for ThemeSettings {
 #[serde(rename_all = "camelCase")]
 pub struct EditorFontSettings {
     pub base_font_family: Option<String>, // "system-sans" | "serif" | "monospace"
+    pub chinese_font_family: Option<String>,
     pub base_font_size: Option<f32>,      // in px, default 16
     pub bold_weight: Option<i32>,         // 600, 700, 800 for headings and bold
     pub line_height: Option<f32>,         // default 1.6
@@ -3852,6 +3854,8 @@ pub fn run() {
             move_note,
             move_folder,
             get_settings,
+            mac_fonts::list_local_font_families,
+            mac_fonts::get_local_font_faces,
             update_settings,
             update_git_enabled,
             preview_note_name,
